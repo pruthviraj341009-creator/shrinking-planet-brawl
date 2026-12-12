@@ -135,7 +135,7 @@ class Room {
     const list = [...this.clients].slice(0, MAX);
     this.game.reset(list.map(c => ({ name: c.name, skin: c.skin, key: c.id })));
     for (const c of this.clients) c.ent = null;
-    for (const e of this.game.ents) if (e.human) { const c = list.find(x => x.id === e.key); if (c) { c.ent = e; c.ack = 0; } }
+    for (const e of this.game.ents) if (e.human) { const c = list.find(x => x.id === e.key); if (c) { c.ent = e; c.ack = 0; c.q = []; c.cur = null; } }
     this.phase = 'game'; this.phaseT = 0;
     const info = this.game.info();
     for (const c of this.clients) send(c, JSON.stringify({ t: 'round', info, theme: this.game.theme, you: c.ent ? c.ent.id : 0, spectate: c.ent ? 0 : 1 }));
@@ -156,6 +156,7 @@ class Room {
       if (!this.private && this.phaseT >= LOBBY_WAIT && this.humans() > 0) this.startRound();
       else if (!this.private && (this.tick % 60) === 0) this.sendRoom();
     } else if (this.phase === 'game') {
+      if (this.game.state !== 'countdown') for (const c of this.clients) this.feedInput(c);
       this.game.step(dt);
       if (this.game.state === 'over' && this.game.overT > 1.8) this.endRound();
     } else if (this.phase === 'results') {
@@ -165,10 +166,22 @@ class Room {
     this.tick++;
     if (this.phase === 'game' && this.tick % SEND_EVERY === 0) this.broadcast();
   }
+  // each input from a player covers exactly 2 server ticks (1/30 s), like on the player's own screen
+  feedInput(c) {
+    if (!c.ent || !c.q) return;
+    if (!c.ent.alive) { if (c.q.length) { c.ack = c.q[c.q.length - 1].s; c.q.length = 0; } c.cur = null; return; }
+    if (c.q.length > 4) { // too far behind (bad connection): catch up, keep one-shot actions
+      const keep = c.q.splice(c.q.length - 2);
+      for (const m of c.q) { if (m.j) keep[0].j = 1; if (m.g) keep[0].g = 1; if (m.d && !keep[0].d) keep[0].d = m.d; c.ack = m.s; }
+      c.q = keep; if (c.cur) { c.ack = Math.max(c.ack, c.cur.s); c.cur = null; }
+    }
+    if (!c.cur && c.q.length) { c.cur = c.q.shift(); c.cur.ticks = 2; this.game.input(c.ent, c.cur); }
+    if (c.cur) { c.cur.ticks--; if (c.cur.ticks <= 0) { c.ack = c.cur.s; c.cur = null; } }
+  }
   broadcast() {
     const g = this.game, snap = g.snapshot();
     snap.t = 's'; snap.ts = Date.now() - this.t0; snap.ev = g.drain();
-    for (const c of this.clients) { snap.ack = c.ack || 0; send(c, JSON.stringify(snap)); }
+    for (const c of this.clients) { snap.ack = c.ack || 0; snap.aq = c.cur ? [c.cur.s, c.cur.ticks] : null; send(c, JSON.stringify(snap)); }
   }
 }
 function quickRoom() {
@@ -210,12 +223,20 @@ const server = http.createServer((req, res) => {
 // ---------------------------------------------------------------- websocket
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8 * 1024 });
 let clientSeq = 0;
-function send(c, msg) { if (c.ws.readyState === 1) c.ws.send(msg); }
+// Testing only: SPB_LAG=150 SPB_JITTER=100 simulates a slow, uneven connection (milliseconds, each way).
+const LAG = +process.env.SPB_LAG || 0, JIT = +process.env.SPB_JITTER || 0;
+function delayed(c, key, fn) {
+  if (!LAG && !JIT) return fn();
+  const now = Date.now(); const t = Math.max(c[key] || 0, now + LAG + Math.random() * JIT); c[key] = t;
+  setTimeout(fn, t - now);
+}
+function send(c, msg) { delayed(c, '_outT', () => { if (c.ws.readyState === 1) c.ws.send(msg); }); }
 wss.on('connection', ws => {
   const c = { id: ++clientSeq, ws, name: 'Player', token: '', skin: cleanSkin(), room: null, ent: null, ack: 0, msgs: 0, alive: true };
   ws._spb = c;
   ws.on('pong', () => { c.alive = true; });
-  ws.on('message', raw => {
+  ws.on('message', raw0 => delayed(c, '_inT', () => onMessage(raw0)));
+  const onMessage = raw => {
     if (++c.msgs > 150) return; // flood guard (reset every second)
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
@@ -237,15 +258,14 @@ wss.on('connection', ws => {
       case 'start': if (c.room && c.room.host === c && c.room.phase === 'lobby') c.room.startRound(); break;
       case 'leave': if (c.room) c.room.remove(c); send(c, JSON.stringify({ t: 'left' })); break;
       case 'in':
-        if (c.room && c.ent && c.room.phase === 'game' && c.room.game.state !== 'countdown') {
-          c.room.game.input(c.ent, m);
-          if (Number.isInteger(m.s)) c.ack = m.s;
-        } else if (Number.isInteger(m.s)) c.ack = m.s;
+        if (!Number.isInteger(m.s)) break;
+        if (c.room && c.ent && c.q && c.room.phase === 'game' && c.room.game.state !== 'countdown') { c.q.push(m); if (c.q.length > 30) c.q.splice(0, c.q.length - 30); }
+        else c.ack = m.s;
         break;
       case 'emote': if (c.room && c.ent && c.room.phase === 'game') c.room.game.emote(c.ent, +m.n || 1); break;
       case 'ping': send(c, JSON.stringify({ t: 'pong', c: m.c })); break;
     }
-  });
+  };
   ws.on('close', () => { if (c.room) c.room.remove(c); });
   ws.on('error', () => {});
 });
