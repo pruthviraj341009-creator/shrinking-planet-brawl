@@ -147,6 +147,9 @@ body:not(.online) .on-only{display:none!important}
 #coinTop{display:flex;align-items:center;gap:6px;height:44px;padding:0 14px;font-family:'Lilita One',Impact,sans-serif;font-size:21px;color:var(--sun)}
 body:not(.inmenu) #coinTop,body:not(.inmenu) #setBtn{display:none}
 .coin{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c0,#ffcf3f 45%,#d98a00);box-shadow:inset 0 -2px 0 #b06a00;flex:none;display:inline-block}
+#adBlock{position:fixed;inset:0;z-index:90;background:#0b0820cc;display:flex;align-items:center;justify-content:center;font-family:'Lilita One',Impact,sans-serif;font-size:28px}
+.privacy{font-weight:800;font-size:12px;opacity:.7;line-height:1.5;margin:0}
+body:not(.cg) .cg-only{display:none!important}
 #toast{position:fixed;z-index:70;top:70px;left:50%;transform:translateX(-50%);background:#fff;color:#1a1040;font-weight:900;padding:10px 18px;border-radius:14px;box-shadow:0 8px 0 #0005;transition:opacity .3s,transform .3s;max-width:90vw;text-align:center;display:flex;align-items:center;gap:8px}
 #toast.hide{opacity:0;transform:translate(-50%,-14px);pointer-events:none}
 #mash{top:64%;left:50%;transform:translate(-50%,-50%);text-align:center;font-family:'Lilita One',Impact,sans-serif;font-size:min(11vw,64px);color:#fff;-webkit-text-stroke:5px #2a1060;paint-order:stroke fill;animation:mashp .25s infinite alternate}
@@ -198,6 +201,7 @@ body.touch #emoWheel kbd{display:none}
 <button class="tbtn play-only" id="emoBtn" aria-label="Emotes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14.5c1.1 1.5 2.4 2.2 4 2.2s2.9-.7 4-2.2"/><circle cx="9" cy="9.5" r="1.2" fill="currentColor"/><circle cx="15" cy="9.5" r="1.2" fill="currentColor"/></svg></button>
 <div class="chip" id="emoWheel" hidden><button data-n="1"><kbd>1</kbd>Wave</button><button data-n="2"><kbd>2</kbd>Dance</button><button data-n="3"><kbd>3</kbd>Laugh</button><button data-n="4"><kbd>4</kbd>Flex</button></div>
 <div id="toast" class="hide"></div>
+<div id="adBlock" hidden>Ad loading…</div>
 
 <style>
 #joy{position:fixed;z-index:8;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:3px solid #ffffff55;background:#ffffff14;display:none;pointer-events:none}
@@ -353,7 +357,7 @@ body.touch .kb,body:not(.touch) .tc{display:none!important}
       <div id="lobbyCode"></div>
       <div id="plist"></div>
       <div id="lobbyMsg"></div>
-      <div class="row" style="justify-content:flex-start"><button class="btn" id="startBtn" hidden>START MATCH</button><button class="btn alt" id="leaveBtn">LEAVE</button></div>
+      <div class="row" style="justify-content:flex-start"><button class="btn" id="startBtn" hidden>START MATCH</button><button class="btn blue cg-only" id="inviteBtn">COPY INVITE LINK</button><button class="btn alt" id="leaveBtn">LEAVE</button></div>
     </div>
     <div class="row" style="justify-content:flex-start"><button class="btn alt" id="onBack">BACK</button></div>
   </div>
@@ -447,6 +451,7 @@ input[type=range]{width:100%;accent-color:var(--sun);height:28px}
     <div class="set"><label for="sCam">Camera turn</label><input type="range" id="sCam" min="40" max="200"><output id="oCam"></output></div>
     <div class="set"><span>Graphics</span><div class="seg" id="sQual"><button data-q="low">Fast</button><button data-q="high">Pretty</button></div></div>
     <div class="set"><span>Show FPS</span><button class="toggle" id="sFps" aria-label="Show FPS"></button></div>
+    <p class="privacy">Privacy: online play saves your player name, a random player ID and your online results (wins, KOs, games) on our game server to run the leaderboard. Nothing else about you is collected. Your skins, coins and settings stay on this device (or your CrazyGames account).</p>
     <div class="row" style="justify-content:flex-start"><button class="btn" id="setDone">DONE</button></div>
   </div>
 </div>
@@ -498,6 +503,7 @@ input[type=range]{width:100%;accent-color:var(--sun);height:28px}
     <div id="rmiss"></div>
     <div id="next"></div>
     <div id="rNext" hidden></div>
+    <div class="row cg-only" id="dblRow"><button class="btn pink" id="dblBtn">WATCH AD: DOUBLE COINS</button></div>
     <div class="row" id="rBtnsLocal"><button class="btn" id="againBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4a8 8 0 1 1-7.7 10h2.1A6 6 0 1 0 12 6v3L7 5l5-4z"/></svg>PLAY AGAIN</button><button class="btn blue" id="rShopBtn">LOCKER</button><button class="btn alt" id="menuBtn">MENU</button></div>
     <div class="row" id="rBtnsOnline" hidden><button class="btn alt" id="rLeaveBtn">LEAVE ROOM</button><button class="btn alt" id="rBoardBtn">RANKS</button></div>
   </div>
@@ -548,7 +554,43 @@ const SKINS=[
 let save={wins:0,games:0,kos:0,best:0,coins:0,owned:['sunny'],skin:'sunny',diff:1,muted:false,music:true,tips:0,name:'',token:'',quality:'',xp:0,lvl:1,sfxVol:0.9,musVol:0.7,camSpd:1,fps:false,ms:null};
 try{const s=JSON.parse(localStorage.getItem('spb_save')||'null');if(s)save=Object.assign(save,s)}catch(e){}
 if(!save.token){save.token=Array.from({length:24},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[Math.random()*36|0]).join('')}
-const persist=()=>{try{localStorage.setItem('spb_save',JSON.stringify(save))}catch(e){}};
+const persist=()=>{const j=JSON.stringify(save);try{localStorage.setItem('spb_save',j)}catch(e){}if(CG.on)try{CG.sdk.data.setItem('spb_save',j)}catch(e){}};
+// ---------------- CrazyGames SDK (only active when the game runs on CrazyGames; does nothing elsewhere)
+const CG={on:false,sdk:null,muted:false,adOn:false,lastAd:-1e9,loading:false,playing:false,loaderDone:false,
+  async init(){
+    const W=window.CrazyGames;if(!W||!W.SDK)return;
+    try{await W.SDK.init()}catch(e){return}
+    const env=W.SDK.environment;if(env!=='crazygames'&&env!=='local')return;
+    this.sdk=W.SDK;this.on=true;document.body.classList.add('cg');
+    try{const d=this.sdk.data.getItem('spb_save');if(d){Object.assign(save,JSON.parse(d))}else persist()}catch(e){}
+    try{const st=this.sdk.game.settings;this.muted=!!(st&&st.muteAudio);this.sdk.game.addSettingsChangeListener(n=>{this.muted=!!(n&&n.muteAudio);applyVolumes()})}catch(e){}
+    if(!this.loaderDone){try{this.sdk.game.loadingStart();this.loading=true}catch(e){}}
+    try{if(this.sdk.user.isUserAccountAvailable){const u=await this.sdk.user.getUser();if(u&&u.username&&!save.nameSet){const nm=String(u.username).replace(/[^A-Za-z0-9 _\-]/g,'').trim().slice(0,14);if(nm){save.name=nm;persist()}}}}catch(e){}
+    afterSaveLoaded();
+    try{this.sdk.game.addJoinRoomListener(p=>{const c=p&&p.roomCode;if(c)joinByCode(c)})}catch(e){}
+    let code=null;try{code=this.sdk.game.getInviteParam('roomCode')}catch(e){}
+    if(code){joinByCode(code);return}
+    let inst=false;try{inst=!!this.sdk.game.isInstantMultiplayer}catch(e){}
+    if(inst)instantMultiplayer();
+  },
+  call(f){if(!this.on)return;try{f(this.sdk)}catch(e){}},
+  start(){if(this.playing)return;this.playing=true;this.call(s=>s.game.gameplayStart())},
+  stop(){if(!this.playing)return;this.playing=false;this.call(s=>s.game.gameplayStop())},
+  loadDone(){this.loaderDone=true;if(this.loading){this.loading=false;this.call(s=>s.game.loadingStop())}},
+  happy(){this.call(s=>s.game.happytime())},
+  // midgame ad between rounds, at most every 3 minutes; the game always continues afterwards
+  midgame(next){if(!this.on||performance.now()-this.lastAd<180000){next();return}this.lastAd=performance.now();this.ad('midgame',next,next)},
+  ad(type,onDone,onFail){
+    if(!this.on){onFail();return}
+    const blk=$('adBlock');blk.hidden=false;let done=false;
+    const fin=ok=>{if(done)return;done=true;this.adOn=false;applyVolumes();blk.hidden=true;(ok?onDone:onFail)()};
+    try{this.sdk.ad.requestAd(type,{adStarted:()=>{this.adOn=true;applyVolumes()},adFinished:()=>fin(true),adError:()=>fin(false)})}catch(e){fin(false)}
+    setTimeout(()=>fin(false),90000);
+  },
+  room(m){if(!this.on||!m)return;this.call(s=>s.game.updateRoom({roomId:'spb-'+m.code,isJoinable:m.players.length<8,inviteParams:{roomCode:m.code}}));
+    if(m.code!==this.inviteFor){this.inviteFor=m.code;this.inviteUrl=null;try{Promise.resolve(this.sdk.game.inviteLink({roomCode:m.code})).then(u=>{if(this.inviteFor===m.code)this.inviteUrl=u}).catch(()=>{})}catch(e){}}},
+  left(){if(this.inviteFor){this.inviteFor=null;this.call(s=>s.game.leftRoom())}}
+};
 persist();
 const skinById=id=>SKINS.find(s=>s.id===id)||SKINS[0];
 const mySkin=()=>{const s=skinById(save.skin);const o={color:s.color,acc:s.acc};if(s.accColor!=null)o.accColor=s.accColor;if(s.metal)o.metal=true;return o};
@@ -611,7 +653,7 @@ function audioInit(){
     startMusic();
   }catch(e){actx=null}
 }
-function applyVolumes(){if(!master)return;master.gain.value=save.muted?0:save.sfxVol;musicGain.gain.value=save.music?save.musVol/Math.max(0.05,save.sfxVol):0}
+function applyVolumes(){if(!master)return;master.gain.value=(save.muted||CG.muted||CG.adOn)?0:save.sfxVol;musicGain.gain.value=save.music?save.musVol/Math.max(0.05,save.sfxVol):0}
 function tone(f1,f2,dur,type,vol,at,out){
   if(!actx)return;const t=at!=null?at:actx.currentTime;
   const o=actx.createOscillator(),g=actx.createGain();o.type=type||'square';
@@ -1233,7 +1275,7 @@ function handleEvent(ev){
   const isMe=id=>me&&id===me.id;
   const g=id=>VIEW.byId.get(id);
   switch(ev.k){
-    case 'go':{const cd=$('cd');$('intro').hidden=true;if(inMatch()){showTip();cd.className='go';cd.innerHTML='<span>GO!</span>';sfx.beep(true);lastCd=0;if(RS)RS.start=performance.now();setTimeout(()=>{if(lastCd<=0&&cd.textContent==='GO!')cd.innerHTML=''},700)}break}
+    case 'go':{const cd=$('cd');$('intro').hidden=true;if(inMatch()){showTip();if(meView())CG.start();cd.className='go';cd.innerHTML='<span>GO!</span>';sfx.beep(true);lastCd=0;if(RS)RS.start=performance.now();setTimeout(()=>{if(lastCd<=0&&cd.textContent==='GO!')cd.innerHTML=''},700)}break}
     case 'dash':{const v=g(ev.e);if(!v)break;const n=v.disp.clone().normalize();
       puffs(v.disp.clone().addScaledVector(n,0.3),4+(ev.p*6|0),0xeee8ff,3,0.6);
       if(ev.p>0.6&&ev.g)shock(n,0xff5d8f,2.4,0.35);
@@ -1264,6 +1306,7 @@ function handleEvent(ev){
       if(isMe(ev.v)||isMe(ev.by))sfx.ko();
       if(isMe(ev.by)&&RS){myKO(v);if(mode==='local')slowmo=Math.max(slowmo,0.35)}
       if(isMe(ev.v)){
+        CG.stop();
         document.body.classList.add('out');shake=1;if(RS)RS.end=performance.now();$('emoWheel').hidden=true;
         if(mode==='local'){slowmo=0.5;setTimeout(()=>{if(mode==='local'&&!localOverShown){localOverShown=true;showLocalResult(false,ev.place)}},1500)}
         else banner('LAUNCHED!',`You finished #${ev.place}. Spectating…`,'#ff5d8f');
@@ -1321,7 +1364,7 @@ function sendEmote(n){
 const OVS=['menu','shop','result','pause','board','online','settings'];
 function hideAllOverlays(){for(const o of OVS)$(o).hidden=true}
 function showMenu(){
-  hideAllOverlays();paused=false;
+  hideAllOverlays();paused=false;CG.stop();
   $('menu').hidden=false;refreshProfile();setHero(skinById(save.skin));renderMissions();
   if(mode!=='menu'||!game)showMenuMode();
   NET.peek();
@@ -1377,7 +1420,7 @@ $('sMus').addEventListener('input',e=>{audioInit();save.musVol=e.target.value/10
 $('sCam').addEventListener('input',e=>{save.camSpd=e.target.value/100;updSetOut();persist()});
 $('sQual').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sfx.click();save.quality=b.dataset.q;persist();setupQuality()});
 $('sFps').addEventListener('click',()=>{sfx.click();save.fps=!save.fps;persist();$('sFps').classList.toggle('on',save.fps);$('fps').hidden=!save.fps});
-$('sName').addEventListener('change',()=>{const v=$('sName').value.replace(/[^A-Za-z0-9 _\-]/g,'').trim().slice(0,14);save.name=v;persist();refreshProfile();if(NET.connected)NET.send({t:'hello',name:save.name,token:save.token,skin:mySkin()})});
+$('sName').addEventListener('change',()=>{const v=$('sName').value.replace(/[^A-Za-z0-9 _\-]/g,'').trim().slice(0,14);if(v!==save.name)save.nameSet=true;save.name=v;persist();refreshProfile();if(NET.connected)NET.send({t:'hello',name:save.name,token:save.token,skin:mySkin()})});
 $('setDone').addEventListener('click',()=>{sfx.click();$('sName').dispatchEvent(new Event('change'));if(setFrom==='pause'){hideAllOverlays();$('pause').hidden=false}else showMenu()});
 $('setBtn').addEventListener('click',e=>{e.currentTarget.blur();audioInit();sfx.click();openSettings('menu')});
 $('setBtn2').addEventListener('click',()=>{audioInit();sfx.click();openSettings('menu')});
@@ -1392,12 +1435,13 @@ function addXP(x){
   persist();return {from,ups};
 }
 function awardAndShow(win,place,kos,places){
+  CG.stop();if(win)CG.happy();
   save.games++;if(win)save.wins++;
   if(!save.best||place<save.best)save.best=place;
   bump('play',1);if(win)bump('win',1);if(place<=3)bump('top3',1);if(mode==='online')bump('online',1);
   const rs=RS||newRS();const survived=Math.max(0,((rs.end||performance.now())-rs.start)/1000);
   const pc=[0,50,30,20,15,10,10,10,10][place]||10,kc=kos*10,tot=pc+kc;
-  save.coins+=tot;
+  save.coins+=tot;lastTot=tot;$('dblBtn').disabled=!tot;$('dblBtn').hidden=false;
   const xp=Math.round(20+15*kos+[0,60,35,25,15,10,10,10,10][place]+rs.dmg/10);
   const lv=addXP(xp);persist();
   const t=$('rtitle');t.textContent=win?'VICTORY!':'#'+place;t.className=win?'':'lose';
@@ -1432,10 +1476,13 @@ function showLocalResult(win,place){
   setTimeout(()=>{try{$('againBtn').focus({preventScroll:true})}catch(e){}},50);
 }
 $('playBtn').addEventListener('click',e=>{audioInit();sfx.click();e.currentTarget.blur();wipe(()=>startLocal(true))});
-$('againBtn').addEventListener('click',e=>{audioInit();e.currentTarget.blur();wipe(()=>startLocal(true))});
-$('menuBtn').addEventListener('click',e=>{e.currentTarget.blur();wipe(showMenu)});
+$('againBtn').addEventListener('click',e=>{audioInit();e.currentTarget.blur();CG.midgame(()=>wipe(()=>startLocal(true)))});
+$('menuBtn').addEventListener('click',e=>{e.currentTarget.blur();CG.midgame(()=>wipe(showMenu))});
+let lastTot=0;
+$('dblBtn').addEventListener('click',e=>{e.currentTarget.blur();const b=$('dblBtn');if(!lastTot)return;b.disabled=true;CG.ad('rewarded',()=>{save.coins+=lastTot;persist();refreshProfile();sfx.coin();toast('Coins doubled!','+'+lastTot);b.hidden=true;lastTot=0},()=>{toast('No ad available right now. Try again later.');b.disabled=false})});
 function setPause(p){
   if(p&&!inMatch())return;
+  if(p)CG.stop();else if(cur.state==='play'&&meView()&&meView().src.alive&&$('result').hidden)CG.start();
   paused=p&&mode==='local';$('pause').hidden=!p;if(!p)$('settings').hidden=true;
   if(p){dashHeld=false;for(const k in keys)keys[k]=false}
 }
@@ -1583,8 +1630,8 @@ const NET={
   async find(){
     if(this.base!==undefined)return this.base;
     const cands=[];
-    if(location.protocol.startsWith('http'))cands.push('');
     if(window.SPB_SERVER)cands.push(String(window.SPB_SERVER).replace(/\/+$/,''));
+    if(location.protocol.startsWith('http')&&!cands.includes(location.origin))cands.push('');
     for(const b of cands){
       try{
         const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),b?75000:5000);
@@ -1618,6 +1665,7 @@ const NET={
   send(m){if(this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(m))},
   leave(){
     if(this.room){this.send({t:'leave'});this.room=null}
+    CG.left();
     this.snaps=[];this.evq=[];this.pending=[];this.predE=null;
     document.body.classList.remove('online');
   },
@@ -1745,6 +1793,7 @@ function renderLobby(m){
   const pl=$('plist');pl.innerHTML='';
   for(const p of m.players){const s=document.createElement('span');const i=document.createElement('i');i.style.background=hex(p.color);s.append(i,document.createTextNode(p.name+(p.id===NET.clientId?' (you)':'')+(p.host&&m.private?' · host':'')));pl.appendChild(s)}
   for(let k=m.players.length;k<8;k++){const s=document.createElement('span');s.className='empty';s.textContent='Bot slot';pl.appendChild(s)}
+  CG.room(m);
   const isHost=m.host===NET.clientId;
   $('startBtn').hidden=!(m.private&&isHost&&m.phase==='lobby');
   $('lobbyMsg').textContent=m.phase==='game'?'A round is running. You join the next one!':m.private?(isHost?`${m.players.length}/8 players. Press START when everyone is here. Bots fill empty spots.`:'Waiting for the host to start…'):`Starting in ${m.wait}s… ${m.players.length}/8 players, bots fill the rest.`;
@@ -1755,15 +1804,20 @@ async function openOnline(){
   if(NET.room)renderLobby(NET.room);else showJoinArea();
   if(!NET.connected){$('quickBtn').disabled=$('createBtn').disabled=$('joinBtn').disabled=true;const ok=await NET.connect();$('quickBtn').disabled=$('createBtn').disabled=$('joinBtn').disabled=!ok}
 }
-function saveName(){const v=$('nameIn').value.replace(/[^A-Za-z0-9 _\-]/g,'').trim().slice(0,14);if(v){save.name=v;persist();refreshProfile()}NET.send({t:'hello',name:save.name,token:save.token,skin:mySkin()})}
+function saveName(){const v=$('nameIn').value.replace(/[^A-Za-z0-9 _\-]/g,'').trim().slice(0,14);if(v){if(v!==save.name)save.nameSet=true;save.name=v;persist();refreshProfile()}NET.send({t:'hello',name:save.name,token:save.token,skin:mySkin()})}
 $('onlineBtn').addEventListener('click',()=>{audioInit();sfx.click();openOnline()});
+$('inviteBtn').addEventListener('click',e=>{e.currentTarget.blur();const u=CG.inviteUrl;if(!u){toast('Invite link not ready yet, try again in a second');return}
+  (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Invite link copied! Send it to your friends')).catch(()=>toast('Room code: '+(NET.room?NET.room.code:'')))});
+async function joinByCode(code){code=String(code).toUpperCase().replace(/[^A-Z0-9]/g,'');if(!code)return;await openOnline();if(NET.connected){saveName();NET.send({t:'join',code})}}
+async function instantMultiplayer(){await openOnline();if(NET.connected&&!NET.room){saveName();NET.send({t:'create'})}}
+function afterSaveLoaded(){ensureMissions();setDiff(save.diff);setMuted(save.muted);setMusic(save.music);$('fps').hidden=!save.fps;refreshProfile();renderMissions();setHero(skinById(save.skin));setupQuality()}
 $('quickBtn').addEventListener('click',()=>{sfx.click();saveName();NET.send({t:'quick'})});
 $('createBtn').addEventListener('click',()=>{sfx.click();saveName();NET.send({t:'create'})});
 $('joinBtn').addEventListener('click',()=>{sfx.click();const c=$('codeIn').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<5){toast('Room codes have 5 letters');return}saveName();NET.send({t:'join',code:c})});
 $('startBtn').addEventListener('click',()=>{sfx.click();NET.send({t:'start'})});
 $('leaveBtn').addEventListener('click',()=>{sfx.click();NET.leave();showJoinArea()});
 $('onBack').addEventListener('click',()=>{sfx.click();if(NET.room)NET.leave();showMenu()});
-$('rLeaveBtn').addEventListener('click',()=>{sfx.click();NET.leave();wipe(showMenu)});
+$('rLeaveBtn').addEventListener('click',()=>{sfx.click();NET.leave();CG.midgame(()=>wipe(showMenu))});
 
 // ================================================================ drawing characters, labels, arrows
 const dmgColor=d=>d<1?'#ffffff':`hsl(${50-50*clamp(d/150,0,1)},100%,${78-22*clamp(d/150,0,1)}%)`;
@@ -1989,7 +2043,8 @@ setupQuality();
 ensureMissions();
 showMenu();
 requestAnimationFrame(frame);
-const hideLoader=()=>{const l=$('loader');l.classList.add('done');setTimeout(()=>l.remove(),700)};
+const hideLoader=()=>{const l=$('loader');l.classList.add('done');setTimeout(()=>l.remove(),700);CG.loadDone()};
+CG.init();
 (document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,2500))]):Promise.resolve()).then(()=>setTimeout(hideLoader,500));
 }
 </script>
