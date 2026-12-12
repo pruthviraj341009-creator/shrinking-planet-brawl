@@ -1208,7 +1208,9 @@ function startLocal(withPlayer){
 function beginMatchUI(){
   hideAllOverlays();paused=false;document.body.classList.remove('inmenu','out');$('spec').hidden=true;$('emoWheel').hidden=true;
   const me=meView();
-  if(me){prevUp.copy(me.disp.lengthSq()?me.disp:me.src.p).normalize();const o=VIEW.ents.find(v=>v!==me);camFwd.copy(o?o.src.p:rdir()).sub(me.src.p);tang(camFwd,prevUp);if(camFwd.lengthSq()<1e-6)camFwd.copy(rdir()).cross(prevUp);camFwd.normalize()}
+  if(me){prevUp.copy(me.disp.lengthSq()?me.disp:me.src.p);camFwd.set(0,0,0);if(prevUp.lengthSq()>0.5){prevUp.normalize();const o=VIEW.ents.find(v=>v!==me);camFwd.copy(o?o.src.p:rdir()).sub(me.src.p);tang(camFwd,prevUp);if(camFwd.lengthSq()>1e-6)camFwd.normalize();else camFwd.set(0,0,0)}else prevUp.set(0,0,0)}
+  for(const k in keys)keys[k]=false;dashHeld=false;
+  if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
   lastCd=0;hitStop=0;slowmo=0;CH.on=false;CH.v=0;RS=newRS();roundMissions=[];cur.ce='';$('coinRunN').textContent='0';
   stageDots();showIntro();$('tip').hidden=true;updateHud(true);
 }
@@ -1501,7 +1503,7 @@ function drawPreview(pv,dt){
 // ================================================================ input
 const keys={};let dashHeld=false,dashReleased=false,jumpPressed=false,grabPressed=false;
 const DASH_KEYS=['ShiftLeft','ShiftRight','KeyJ','KeyK'];
-const typing=()=>document.activeElement&&document.activeElement.tagName==='INPUT'&&document.activeElement.type!=='range';
+const typing=()=>{const a=document.activeElement;return !!(a&&a.tagName==='INPUT'&&a.type!=='range'&&a.offsetParent!==null)};
 addEventListener('keydown',e=>{
   audioInit();
   if(typing()){if(e.code==='Enter'&&document.activeElement.id==='codeIn')$('joinBtn').click();if(e.code==='Enter'&&document.activeElement.id==='nameIn')$('quickBtn').click();return}
@@ -1555,7 +1557,9 @@ const canDash=s=>s.dashCD<=0&&s.hitstun<=0&&s.dashT<=0&&s.stunT<=0&&(s.grounded|
 const IN=new V(),INR=new V(),INN=new V();
 let camRot=0;
 function buildInput(s,dt){
-  INN.copy(s.p).normalize();INR.copy(camFwd).cross(INN).normalize();
+  INN.copy(s.p).normalize();
+  if(!(camFwd.lengthSq()>0.01)){camFwd.copy(s.fwd);tang(camFwd,INN);if(!(camFwd.lengthSq()>0.01))camFwd.set(1,0,0).cross(INN);camFwd.normalize()}
+  INR.copy(camFwd).cross(INN).normalize();
   let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   let iy=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
   if(joy.id!==null){ix=joy.x;iy=joy.y}
@@ -1660,11 +1664,12 @@ const NET={
     if(pe){
       const a=s.map.get(pe.id);
       if(a){
-        const ver=pe.ver,had=pe.hasState;
+        const ver=pe.ver,had=pe.hasState,before=pe.p.clone();
         C.unpack(a,pe);pe.hasState=true;this.predGame.R=m.R;this.syncPred(s);
         this.pending=this.pending.filter(i=>i.s>m.ack);
-        if(pe.alive&&!pe.heldById)for(const i of this.pending){this.predGame.input(pe,i);this.predGame.physics(pe,i.dt)}
+        if(pe.alive&&!pe.heldById)for(const i of this.pending){if(m.aq&&i.s===m.aq[0]){this.predGame.input(pe,{w:i.w,c:i.c,ch:i.ch});this.predGame.physics(pe,m.aq[1]/60)}else{this.predGame.input(pe,i);this.predGame.physics(pe,i.dt)}}
         this.predGame.drain();
+        if(had&&pe.ver===ver&&pe.alive){const c=before.distanceTo(pe.p);this.corrN=(this.corrN||0)+1;this.corrSum=(this.corrSum||0)+c;this.corrMax=Math.max(this.corrMax||0,c)}
         const me=meView();
         if(me&&(!had||pe.ver!==ver))me.snapTo=true;
       }
@@ -1903,7 +1908,10 @@ function updateCam(dt){
   const k=1-Math.exp(-dt*6),me=meView();
   if(me&&me.has&&(me.src.alive||me.gone>1.2)){
     const up=K1.copy(me.disp).normalize();
+    if(!(prevUp.lengthSq()>0.5))prevUp.copy(up);
     KQ.setFromUnitVectors(prevUp,up);camFwd.applyQuaternion(KQ);prevUp.copy(up);
+    tang(camFwd,up);
+    if(!(camFwd.lengthSq()>0.01)){camFwd.copy(me.src.fwd);tang(camFwd,up);if(!(camFwd.lengthSq()>0.01))camFwd.set(1,0,0).cross(up);if(!(camFwd.lengthSq()>0.01))camFwd.set(0,0,1).cross(up)}
     if(camRot)camFwd.applyAxisAngle(up,camRot*dt*2.2*save.camSpd);
     tang(camFwd,up).normalize();
     const H=6+R*0.4,B=5+R*0.3,alt=Math.max(0,me.disp.length()-R)*0.35;

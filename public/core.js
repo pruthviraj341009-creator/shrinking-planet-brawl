@@ -19,14 +19,14 @@
   const NAMES = ['Bonk', 'Wobbles', 'Sir Push', 'Tofu', 'Meatball', 'Zoomer', 'Noodle', 'Pickles', 'Gizmo', 'Taco', 'Biscuit', 'Turbo', 'Waffles', 'Bloop', 'Captain Oof', 'Dumpling', 'Sprout', 'Jellybean', 'Mochi', 'Nugget'];
   const BOT_COLORS = [0xff5d8f, 0x7fd4ff, 0x9f7bff, 0xff8a3d, 0x5be3a4, 0xff6b6b, 0xc9f04a, 0x4da3ff, 0xf38bff, 0xffb3c7, 0x47e0d0, 0xb98cff];
   const BOTCFG = [
-    { aggr: [0.3, 0.5], cd: [2, 2.6], speed: [7, 8], dodge: 0.12, charge: 0, recover: 0.15, react: 0.55, grab: 0.15 },
-    { aggr: [0.55, 0.85], cd: [1.4, 2], speed: [7.8, 9], dodge: 0.3, charge: 0.35, recover: 0.45, react: 0.35, grab: 0.45 },
-    { aggr: [0.8, 1], cd: [1, 1.45], speed: [8.6, 9.6], dodge: 0.5, charge: 0.6, recover: 0.8, react: 0.2, grab: 0.8 }
+    { aggr: [0.3, 0.5], cd: [2, 2.6], speed: [7, 8], dodge: 0.12, charge: 0, recover: 0.15, react: 0.55, grab: 0.08 },
+    { aggr: [0.55, 0.85], cd: [1.4, 2], speed: [7.8, 9], dodge: 0.3, charge: 0.35, recover: 0.45, react: 0.35, grab: 0.22 },
+    { aggr: [0.8, 1], cd: [1, 1.45], speed: [8.6, 9.6], dodge: 0.5, charge: 0.6, recover: 0.8, react: 0.2, grab: 0.45 }
   ];
   const PU_TYPES = ['mega', 'shield', 'turbo', 'heal'];
   const THEMES = {
     meadow: { name: 'Meadow Planet', tip: 'Classic grass. Meteors start falling at stage 2.', grav: 1, fric: 10, speed: 1, ko: 0, hazard: 'meteor' },
-    frost: { name: 'Frost Planet', tip: 'Slippery ice! Stopping takes time.', grav: 1, fric: 2.2, speed: 1.08, ko: 0, hazard: 'meteor' },
+    frost: { name: 'Frost Planet', tip: 'Slippery ice! Stopping takes time.', grav: 1, fric: 4.5, speed: 1.08, ko: 0, hazard: 'meteor' },
     moon: { name: 'Moon Planet', tip: 'Low gravity. Huge jumps, huge launches.', grav: 0.62, fric: 10, speed: 1, ko: 5, hazard: 'meteor' },
     lava: { name: 'Lava Planet', tip: 'Lava geysers burst out of the ground!', grav: 1, fric: 10, speed: 1, ko: 0, hazard: 'geyser' }
   };
@@ -78,7 +78,7 @@
         p: new V(), v: new V(), fwd: new V(1, 0, 0), want: new V(), dashReq: null, jumpReq: false,
         grounded: true, dmg: 0, dashT: 0, dashPow: 0, dashCD: 0, stunT: 0, hitstun: 0, immune: 0, megaT: 0, shieldT: 0, turboT: 0,
         charging: false, charge: 0, airJumps: 1, airDash: 1, alive: true, lastHit: null, lastHitT: -99, kos: 0, place: 0, tumble: 0, ver: 0,
-        holding: null, heldBy: null, holdT: 0, grabCD: 0, grabReq: false, mash: 0, bombT: 0, bombPass: 0, bombFrom: null, padCD: 0,
+        holding: null, heldBy: null, holdT: 0, grabCD: 0, grabReq: false, mash: 0, grabImm: 0, stompImm: 0, bombT: 0, bombPass: 0, bombFrom: null, padCD: 0,
         speed: human ? 9.5 : rand(cfg.speed[0], cfg.speed[1]),
         ai: human ? null : makeAI(cfg)
       };
@@ -190,8 +190,10 @@
       this.emit({ k: 'hit', a: a.id, b: b.id, p: r2(p), dd: Math.round(b.dmg - before), d: Math.round(b.dmg), x: r2(mid.x), y: r2(mid.y), z: r2(mid.z) });
     }
     stomp(a, b) {
-      b.dmg += 8; b.stunT = 0.9; b.v.multiplyScalar(0.2); b.dashT = 0; b.charging = false; b.charge = 0; b.lastHit = a; b.lastHitT = this.roundT; b.immune = 0.2; b.ver++;
-      const an = a.p.clone().normalize(); const vr = a.v.dot(an); a.v.addScaledVector(an, -vr + this.jumpV() * 0.95); a.airJumps = 1; a.airDash = 1; a.tumble = 0; a.ver++;
+      b.dmg += 8; b.stunT = 0.7; b.stompImm = 1.6; b.v.multiplyScalar(0.2); b.dashT = 0; b.charging = false; b.charge = 0; b.lastHit = a; b.lastHitT = this.roundT; b.immune = 0.2; b.ver++;
+      const an = a.p.clone().normalize(); const vr = a.v.dot(an); a.v.addScaledVector(an, -vr + this.jumpV() * 0.95);
+      const off = a.p.clone().sub(b.p); tang(off, an); if (off.lengthSq() < 1e-4) off.copy(a.fwd); off.normalize(); a.v.addScaledVector(off, 5);
+      a.airJumps = 1; a.airDash = 1; a.tumble = 0; a.ver++;
       const n = b.p.clone().normalize(), top = b.p.clone().addScaledVector(n, 2);
       this.emit({ k: 'stomp', a: a.id, b: b.id, x: r2(top.x), y: r2(top.y), z: r2(top.z) });
     }
@@ -213,7 +215,7 @@
       let best = null, bd = 1e9;
       const n = e.p.clone().normalize();
       for (const o of this.ents) {
-        if (o === e || !o.alive || o.heldBy || o.holding || o.shieldT > 0) continue;
+        if (o === e || !o.alive || o.heldBy || o.holding || o.shieldT > 0 || o.grabImm > 0 || (!o.grounded && o.tumble > 0)) continue;
         const to = o.p.clone().sub(e.p); const d = to.length();
         const reach = 1.9 * this.sizeOf(e);
         if (d > reach) continue;
@@ -228,14 +230,14 @@
     release(o) {
       const h = o.heldBy;
       if (h) { h.holding = null; h.grabCD = 0.8; }
-      o.heldBy = null; o.mash = 0; o.ver++; o.grounded = false;
+      o.heldBy = null; o.mash = 0; o.ver++; o.grounded = false; o.grabImm = 2;
       const n = o.p.clone().normalize(); o.v.addScaledVector(n, 4);
     }
     throwHeld(e) {
       const o = e.holding; if (!o || !o.p) { e.holding = null; return; }
       const n = e.p.clone().normalize();
       const dir = (e.want.lengthSq() > 0.04 ? e.want.clone() : e.fwd.clone()); tang(dir, n); if (dir.lengthSq() < 1e-6) dir.copy(rdir()).cross(n); dir.normalize();
-      e.holding = null; o.heldBy = null; o.mash = 0; e.grabCD = 1.1; e.fwd.copy(dir);
+      e.holding = null; o.heldBy = null; o.mash = 0; o.grabImm = 2.5; e.grabCD = 1.1; e.fwd.copy(dir);
       o.p.copy(e.p).addScaledVector(n, 1.6).addScaledVector(dir, 0.9);
       o.dmg += 9;
       this.launch(o, dir, 9 + o.dmg * 0.17, 7 + o.dmg * 0.15);
@@ -252,13 +254,13 @@
       if (e.ai && Math.random() < e.ai.cfg.recover * dt * 7) e.jumpReq = true;
       if (e.jumpReq) {
         e.jumpReq = false; e.mash++;
-        if (e.mash >= 7) {
+        if (e.mash >= 5) {
           this.release(e); h.stunT = 0.5; h.ver++; e.immune = 0.3;
           this.emit({ k: 'escape', e: e.id, h: h.id });
         }
       }
       h.holdT += dt;
-      if (h.holdT > 2.4 && h.holding === e) this.throwHeld(h);
+      if (h.holdT > 1.7 && h.holding === e) this.throwHeld(h);
     }
 
     // ---- hot potato bomb
@@ -375,7 +377,7 @@
       }
       if (!a.pu && a.target && a.target.alive) {
         const d = a.target.p.distanceTo(e.p);
-        if (d < 1.8 && this.canGrab(e) && !a.target.heldBy && Math.random() < cfg.grab * dt * 3) { e.grabReq = true; }
+        if (d < 1.8 && this.canGrab(e) && !a.target.heldBy && a.target.grabImm <= 0 && a.target.stunT <= 0 && Math.random() < cfg.grab * dt * 3) { e.grabReq = true; }
         if (d > 7) { for (const c of this.coins) { if (c.t > 0.5 && this.coinPos(c).distanceTo(e.p) < 5) { e.want.copy(c.pos).sub(e.p); tang(e.want, n); if (e.want.lengthSq() > 1e-6) e.want.normalize(); return; } } }
       }
       if (a.pu && !this.pu.includes(a.pu)) a.pu = null;
@@ -403,7 +405,7 @@
     physics(e, dt) {
       e.dashCD = Math.max(0, e.dashCD - dt); e.immune = Math.max(0, e.immune - dt); e.stunT = Math.max(0, e.stunT - dt); e.hitstun = Math.max(0, e.hitstun - dt);
       e.megaT = Math.max(0, e.megaT - dt); e.shieldT = Math.max(0, e.shieldT - dt); e.turboT = Math.max(0, e.turboT - dt);
-      e.grabCD = Math.max(0, e.grabCD - dt); e.padCD = Math.max(0, e.padCD - dt);
+      e.grabCD = Math.max(0, e.grabCD - dt); e.padCD = Math.max(0, e.padCD - dt); e.grabImm = Math.max(0, e.grabImm - dt); e.stompImm = Math.max(0, e.stompImm - dt);
       if (e.grabReq) { e.grabReq = false; if (e.holding && e.holding.p) this.throwHeld(e); else if (!e.holding) this.grab(e); }
       if (e.dashReq && e.holding && e.holding.p) { e.dashReq = null; this.throwHeld(e); }
       if (e.jumpReq) { this.tryJump(e); e.jumpReq = false; }
@@ -472,8 +474,8 @@
           const ha = a.p.length(), hb = b.p.length();
           const aOnB = !a.grounded && ha > hb + 0.9 && a.v.dot(a.p.clone().normalize()) < -2 && a.tumble <= 0;
           const bOnA = !b.grounded && hb > ha + 0.9 && b.v.dot(b.p.clone().normalize()) < -2 && b.tumble <= 0;
-          if (aOnB && b.immune <= 0) { this.stomp(a, b); continue; }
-          if (bOnA && a.immune <= 0) { this.stomp(b, a); continue; }
+          if (aOnB && b.immune <= 0 && b.stompImm <= 0) { this.stomp(a, b); continue; }
+          if (bOnA && a.immune <= 0 && a.stompImm <= 0) { this.stomp(b, a); continue; }
           a.p.addScaledVector(d, -ov * 0.5); b.p.addScaledVector(d, ov * 0.5);
           const aD = a.dashT > 0, bD = b.dashT > 0;
           if (aD && bD) {
